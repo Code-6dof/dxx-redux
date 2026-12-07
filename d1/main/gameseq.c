@@ -362,6 +362,44 @@ void init_player_stats_level(int secret_flag)
 		multi_send_ship_status();
 }
 
+#ifdef NETWORK
+static const ubyte Spawn_ammo[MAX_SECONDARY_WEAPONS] = {
+	[HOMING_INDEX] = 5,
+	[PROXIMITY_INDEX] = 4,
+	[SMART_INDEX] = 1,
+	[MEGA_INDEX] = 1,
+};
+
+static void grant_spawn_loadout(int pnum)
+{
+	player *p = &Players[pnum];
+	int secondaries = Netgame.SpawnSecondaries;
+	int i;
+
+	p->primary_weapon_flags |= Netgame.SpawnPrimaries;
+	if (Netgame.SpawnPrimaries & (HAS_FLAG(VULCAN_INDEX)))
+		p->primary_ammo[VULCAN_INDEX] = VULCAN_AMMO_MAX / 4;
+	if (Netgame.SpawnLaserLevel)
+	{
+		p->laser_level = Netgame.SpawnLaserLevel - 1;
+		p->flags |= PLAYER_FLAGS_QUAD_LASERS;
+	}
+	for (i = 0; i < MAX_PRIMARY_WEAPONS; i++)
+		if (Netgame.SpawnPrimaries & HAS_FLAG(i))
+			p->primary_weapon = i;
+
+	for (i = 0; i < MAX_SECONDARY_WEAPONS; i++)
+	{
+		if (!(secondaries & HAS_FLAG(i)))
+			continue;
+		p->secondary_weapon_flags |= HAS_FLAG(i);
+		p->secondary_ammo[i] = Spawn_ammo[i];
+		if (i != PROXIMITY_INDEX)
+			p->secondary_weapon = i;
+	}
+}
+#endif
+
 // Setup player for a brand-new ship
 void init_player_stats_new_ship(ubyte pnum)
 {
@@ -417,6 +455,11 @@ void init_player_stats_new_ship(ubyte pnum)
 	RespawningConcussions[pnum] = 0; 
 	VulcanAmmoBoxesOnBoard[pnum] = 0;
 	VulcanBoxAmmo[pnum] = 0;
+
+#ifdef NETWORK
+	if (Game_mode & GM_MULTI)
+		grant_spawn_loadout(pnum);
+#endif
 
 	digi_kill_sound_linked_to_object(Players[pnum].objnum);
 	

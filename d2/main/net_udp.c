@@ -3077,6 +3077,9 @@ void net_udp_send_game_info(struct _sockaddr sender_addr, ubyte info_upid, ubyte
 		buf[len] = Netgame.team_color[1];						len++;
 		buf[len] = Netgame.RebalancedWeapons; len++;
 		buf[len] = Netgame.NewSpawnAlgorithm; len++;
+		PUT_INTEL_SHORT(buf + len, Netgame.SpawnPrimaries);		len += 2;
+		PUT_INTEL_SHORT(buf + len, Netgame.SpawnSecondaries);		len += 2;
+		buf[len] = Netgame.SpawnLaserLevel; len++;
 
 		if(info_upid == UPID_SYNC) {
 			PUT_INTEL_INT(buf + len, player_tokens[to_player]); len += 4; 
@@ -3330,6 +3333,9 @@ int net_udp_process_game_info(ubyte *data, int data_len, struct _sockaddr game_a
 		Netgame.team_color[1] = data[len];						len++;
 		Netgame.RebalancedWeapons = data[len]; len++;
 		Netgame.NewSpawnAlgorithm = data[len]; len++;
+		Netgame.SpawnPrimaries = GET_INTEL_SHORT(&data[len]);		len += 2;
+		Netgame.SpawnSecondaries = GET_INTEL_SHORT(&data[len]);		len += 2;
+		Netgame.SpawnLaserLevel = data[len]; len++;
 
 		if (Netgame.host_is_obs) {
 			multi_make_player_ghost(0);
@@ -3840,6 +3846,7 @@ static int opt_homing_update_rate;
 static int opt_remote_hit_spark;
 static int opt_allow_custom_models_textures;
 static int opt_reduced_flash;
+static int opt_spawn_with;
 static int opt_disable_gauss_splash;
 
 #ifdef USE_TRACKER
@@ -3864,6 +3871,73 @@ void net_udp_set_power (void)
 			Netgame.AllowedItems |= (1 << i);
 }
 
+typedef struct weapon_choice
+{
+	char *name;
+	int index;
+} weapon_choice;
+
+static void add_weapon_checks(newmenu_item *m, const weapon_choice *choices, int count, int mask)
+{
+	int i;
+
+	for (i = 0; i < count; i++)
+	{
+		m[i].type = NM_TYPE_CHECK;
+		m[i].text = choices[i].name;
+		m[i].value = (mask & HAS_FLAG(choices[i].index)) != 0;
+	}
+}
+
+static int read_weapon_checks(const newmenu_item *m, const weapon_choice *choices, int count)
+{
+	int i, mask = 0;
+
+	for (i = 0; i < count; i++)
+		if (m[i].value)
+			mask |= HAS_FLAG(choices[i].index);
+	return mask;
+}
+
+static const weapon_choice Spawn_primaries[] = {
+	{ "Vulcan", VULCAN_INDEX },
+	{ "Spreadfire", SPREADFIRE_INDEX },
+	{ "Plasma", PLASMA_INDEX },
+	{ "Fusion", FUSION_INDEX },
+	{ "Gauss", GAUSS_INDEX },
+	{ "Helix", HELIX_INDEX },
+	{ "Phoenix", PHOENIX_INDEX },
+	{ "Omega", OMEGA_INDEX },
+};
+static const weapon_choice Spawn_secondaries[] = {
+	{ "Homing Missiles", HOMING_INDEX },
+	{ "Proximity Bombs", PROXIMITY_INDEX },
+	{ "Smart Missiles", SMART_INDEX },
+	{ "Mega Missiles", MEGA_INDEX },
+	{ "Flash Missiles", SMISSILE1_INDEX },
+	{ "Guided Missiles", GUIDED_INDEX },
+	{ "Smart Mines", SMART_MINE_INDEX },
+	{ "Mercury Missiles", SMISSILE4_INDEX },
+	{ "Earthshaker", SMISSILE5_INDEX },
+};
+
+static void net_udp_spawn_with_menu(void)
+{
+	newmenu_item m[1 + SDL_arraysize(Spawn_primaries) + SDL_arraysize(Spawn_secondaries)];
+	newmenu_item *primaries = m + 1;
+	newmenu_item *secondaries = primaries + SDL_arraysize(Spawn_primaries);
+
+	m[0].type = NM_TYPE_SLIDER; m[0].text = "Quad laser level (0 = off)"; m[0].value = Netgame.SpawnLaserLevel; m[0].min_value = 0; m[0].max_value = MAX_SUPER_LASER_LEVEL + 1;
+	add_weapon_checks(primaries, Spawn_primaries, SDL_arraysize(Spawn_primaries), Netgame.SpawnPrimaries);
+	add_weapon_checks(secondaries, Spawn_secondaries, SDL_arraysize(Spawn_secondaries), Netgame.SpawnSecondaries);
+
+	newmenu_do1(NULL, "Every new ship spawns with", SDL_arraysize(m), m, NULL, NULL, 0);
+
+	Netgame.SpawnLaserLevel = m[0].value;
+	Netgame.SpawnPrimaries = read_weapon_checks(primaries, Spawn_primaries, SDL_arraysize(Spawn_primaries));
+	Netgame.SpawnSecondaries = read_weapon_checks(secondaries, Spawn_secondaries, SDL_arraysize(Spawn_secondaries));
+}
+
 int net_udp_more_options_handler( newmenu *menu, d_event *event, void *userdata );
 
 void net_udp_more_game_options ()
@@ -3874,9 +3948,9 @@ void net_udp_more_game_options ()
 	char HomingUpdateRateText[80];
 	
 #ifdef USE_TRACKER
-	newmenu_item m[51];
+	newmenu_item m[52];
 #else
-	newmenu_item m[50];
+	newmenu_item m[51];
 #endif
 
 	snprintf(packstring,sizeof(char)*4,"%d",Netgame.PacketsPerSec);
@@ -4039,12 +4113,21 @@ void net_udp_more_game_options ()
 	opt_disable_gauss_splash=opt;
 	m[opt].type = NM_TYPE_CHECK; m[opt].text = "Disable Gauss Splash"; m[opt].value = Netgame.DisableGaussSplash; opt++;
 
+	opt_spawn_with=opt;
+	m[opt].type = NM_TYPE_MENU; m[opt].text = "Spawn With..."; opt++;
+
 	Assert(opt <= SDL_arraysize(m));
 
 menu:
 	i = newmenu_do1( NULL, "Advanced netgame options", opt, m, net_udp_more_options_handler, NULL, 0 );
 
 	Netgame.control_invul_time = m[opt_cinvul].value*5*F1_0*60;
+
+	if (i==opt_spawn_with)
+	{
+		net_udp_spawn_with_menu();
+		goto menu;
+	}
 
 	if (i==opt_setpower)
 	{
@@ -4421,6 +4504,9 @@ void netgame_set_defaults()
 	Netgame.HomingUpdateRate = 25;
 	Netgame.RemoteHitSpark = 0;
 	Netgame.AllowCustomModelsTextures = 0;
+	Netgame.SpawnPrimaries = 0;
+	Netgame.SpawnSecondaries = 0;
+	Netgame.SpawnLaserLevel = 0;
 	Netgame.ReducedFlash = 0;
 	Netgame.DisableGaussSplash = 0;
 	Netgame.RebalancedWeapons = 0;

@@ -1114,6 +1114,13 @@ void collide_player_and_player( object * player1, object * player2, vms_vector *
 	return;
 }
 
+static int drop_player_egg(object *playerobj, int count, int type, int id)
+{
+	if (type == OBJ_POWERUP && multi_powerup_is_spawn_granted(id))
+		return -1;
+	return call_object_create_egg(playerobj, count, type, id);
+}
+
 int maybe_drop_primary_weapon_egg(object *playerobj, int weapon_index)
 {
 	int weapon_flag = HAS_FLAG(weapon_index);
@@ -1122,7 +1129,7 @@ int maybe_drop_primary_weapon_egg(object *playerobj, int weapon_index)
 	powerup_num = Primary_weapon_to_powerup[weapon_index];
 
 	if (Players[playerobj->id].primary_weapon_flags & weapon_flag)
-		return call_object_create_egg(playerobj, 1, OBJ_POWERUP, powerup_num);
+		return drop_player_egg(playerobj, 1, OBJ_POWERUP, powerup_num);
 	else
 		return -1;
 }
@@ -1143,7 +1150,7 @@ void maybe_drop_secondary_weapon_egg(object *playerobj, int weapon_index, int co
 			max_count = count; // Drop 5 smarts/megas! 
 		}
 		for (i=0; i<max_count; i++)
-			call_object_create_egg(playerobj, 1, OBJ_POWERUP, powerup_num);
+			drop_player_egg(playerobj, 1, OBJ_POWERUP, powerup_num);
 	}
 }
 
@@ -1165,8 +1172,8 @@ void drop_missile_1_or_4(object *playerobj,int missile_index, ubyte force)
 	//		num_missiles = 10;
 	
 
-	call_object_create_egg(playerobj, num_missiles/4, OBJ_POWERUP, powerup_id+1);
-	call_object_create_egg(playerobj, num_missiles%4, OBJ_POWERUP, powerup_id);
+	drop_player_egg(playerobj, num_missiles/4, OBJ_POWERUP, powerup_id+1);
+	drop_player_egg(playerobj, num_missiles%4, OBJ_POWERUP, powerup_id);
 }
 
 void drop_player_eggs_remote(object *playerobj, ubyte remote);
@@ -1194,14 +1201,14 @@ void drop_player_eggs_remote(object *playerobj, ubyte remote)
 		//	If the player dies and he has powerful lasers, create the powerups here.
 
 		if (Players[pnum].laser_level >= 1)
-			call_object_create_egg(playerobj, Players[pnum].laser_level, OBJ_POWERUP, POW_LASER);	// Note: laser_level = 0 for laser level 1.
+			drop_player_egg(playerobj, Players[pnum].laser_level, OBJ_POWERUP, POW_LASER);	// Note: laser_level = 0 for laser level 1.
 
 		//	Drop quad laser if appropos
 		if (Players[pnum].flags & PLAYER_FLAGS_QUAD_LASERS)
-			call_object_create_egg(playerobj, 1, OBJ_POWERUP, POW_QUAD_FIRE);
+			drop_player_egg(playerobj, 1, OBJ_POWERUP, POW_QUAD_FIRE);
 
 		if (Players[pnum].flags & PLAYER_FLAGS_CLOAKED)
-			call_object_create_egg(playerobj, 1, OBJ_POWERUP, POW_CLOAK);
+			drop_player_egg(playerobj, 1, OBJ_POWERUP, POW_CLOAK);
 
 		//Drop the vulcan, gauss, and ammo
 		vulcan_ammo = Players[pnum].primary_ammo[VULCAN_INDEX];
@@ -1251,7 +1258,7 @@ void drop_player_eggs_remote(object *playerobj, ubyte remote)
 					amount = 200;
 				}
 				while (amount > 0) {
-					call_object_create_egg(playerobj, 1, OBJ_POWERUP, POW_VULCAN_AMMO);
+					drop_player_egg(playerobj, 1, OBJ_POWERUP, POW_VULCAN_AMMO);
 					amount -= VULCAN_AMMO_AMOUNT;
 				}
 			}
@@ -1262,7 +1269,7 @@ void drop_player_eggs_remote(object *playerobj, ubyte remote)
 					amount = 200;
 				}
 				while (amount > 0) {
-					call_object_create_egg(playerobj, 1, OBJ_POWERUP, POW_VULCAN_AMMO);
+					drop_player_egg(playerobj, 1, OBJ_POWERUP, POW_VULCAN_AMMO);
 					amount -= VULCAN_AMMO_AMOUNT;
 				}
 			}
@@ -1271,15 +1278,15 @@ void drop_player_eggs_remote(object *playerobj, ubyte remote)
 		{
 			int boxes = VulcanAmmoBoxesOnBoard[playerobj->id];
 			while (boxes > 0) {
-				call_object_create_egg(playerobj, 1, OBJ_POWERUP, POW_VULCAN_AMMO);
+				drop_player_egg(playerobj, 1, OBJ_POWERUP, POW_VULCAN_AMMO);
 				boxes -= 1;
 			}
 		}
 
 		//	Always drop a shield and energy powerup.
 		if (Game_mode & GM_MULTI) {
-			call_object_create_egg(playerobj, 1, OBJ_POWERUP, POW_SHIELD_BOOST);
-			call_object_create_egg(playerobj, 1, OBJ_POWERUP, POW_ENERGY);
+			drop_player_egg(playerobj, 1, OBJ_POWERUP, POW_SHIELD_BOOST);
+			drop_player_egg(playerobj, 1, OBJ_POWERUP, POW_ENERGY);
 		}
 	}
 }

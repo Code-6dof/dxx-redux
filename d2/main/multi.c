@@ -4336,6 +4336,87 @@ int was_original_object(int i) {
 	return 0; 
 }
 
+static int primary_flag_of_powerup(int powerup_id)
+{
+	switch (powerup_id)
+	{
+		case POW_LASER:
+		case POW_QUAD_FIRE:
+			return HAS_FLAG(LASER_INDEX);
+		case POW_VULCAN_WEAPON:
+			return HAS_FLAG(VULCAN_INDEX);
+		case POW_SPREADFIRE_WEAPON:
+			return HAS_FLAG(SPREADFIRE_INDEX);
+		case POW_PLASMA_WEAPON:
+			return HAS_FLAG(PLASMA_INDEX);
+		case POW_FUSION_WEAPON:
+			return HAS_FLAG(FUSION_INDEX);
+		case POW_GAUSS_WEAPON:
+			return HAS_FLAG(GAUSS_INDEX);
+		case POW_HELIX_WEAPON:
+			return HAS_FLAG(HELIX_INDEX);
+		case POW_PHOENIX_WEAPON:
+			return HAS_FLAG(PHOENIX_INDEX);
+		case POW_OMEGA_WEAPON:
+			return HAS_FLAG(OMEGA_INDEX);
+		default:
+			return 0;
+	}
+}
+
+static int secondary_flag_of_powerup(int powerup_id)
+{
+	switch (powerup_id)
+	{
+		case POW_MISSILE_1:
+		case POW_MISSILE_4:
+			return HAS_FLAG(CONCUSSION_INDEX);
+		case POW_HOMING_AMMO_1:
+		case POW_HOMING_AMMO_4:
+			return HAS_FLAG(HOMING_INDEX);
+		case POW_PROXIMITY_WEAPON:
+			return HAS_FLAG(PROXIMITY_INDEX);
+		case POW_SMARTBOMB_WEAPON:
+			return HAS_FLAG(SMART_INDEX);
+		case POW_MEGA_WEAPON:
+			return HAS_FLAG(MEGA_INDEX);
+		case POW_SMISSILE1_1:
+		case POW_SMISSILE1_4:
+			return HAS_FLAG(SMISSILE1_INDEX);
+		case POW_GUIDED_MISSILE_1:
+		case POW_GUIDED_MISSILE_4:
+			return HAS_FLAG(GUIDED_INDEX);
+		case POW_SMART_MINE:
+			return HAS_FLAG(SMART_MINE_INDEX);
+		case POW_MERCURY_MISSILE_1:
+		case POW_MERCURY_MISSILE_4:
+			return HAS_FLAG(SMISSILE4_INDEX);
+		case POW_EARTHSHAKER_MISSILE:
+			return HAS_FLAG(SMISSILE5_INDEX);
+		default:
+			return 0;
+	}
+}
+
+int multi_powerup_is_spawn_granted(int powerup_id)
+{
+	int primaries = Netgame.SpawnPrimaries;
+
+	if (!(Game_mode & GM_MULTI))
+		return 0;
+	if (Netgame.SpawnLaserLevel)
+		primaries |= HAS_FLAG(LASER_INDEX);
+	if (powerup_id == POW_SUPER_LASER)
+		return Netgame.SpawnLaserLevel > MAX_LASER_LEVEL + 1;
+	if (powerup_id == POW_VULCAN_AMMO)
+		return (Netgame.SpawnPrimaries & HAS_FLAG(VULCAN_INDEX)) != 0;
+	// hoard reuses the proximity slot for orbs
+	if (powerup_id == POW_PROXIMITY_WEAPON && (Game_mode & GM_HOARD))
+		return 0;
+	return (primaries & primary_flag_of_powerup(powerup_id)) ||
+		(Netgame.SpawnSecondaries & secondary_flag_of_powerup(powerup_id));
+}
+
 void multi_prep_level(void)
 {
 	// Do any special stuff to the level required for games
@@ -4476,6 +4557,8 @@ void multi_prep_level(void)
 			if (Objects[i].id == POW_AFTERBURNER && Netgame.BornWithBurner)
 				bash_to_shield (i,"afterburner");
 
+			if (multi_powerup_is_spawn_granted(Objects[i].id))
+				bash_to_shield(i, "spawn loadout");
 			if (Objects[i].id == POW_FUSION_WEAPON && !(Netgame.AllowedItems & NETFLAG_DOFUSION))
 				bash_to_shield (i,"fusion");
 			if (Objects[i].id == POW_PHOENIX_WEAPON && !(Netgame.AllowedItems & NETFLAG_DOPHOENIX))

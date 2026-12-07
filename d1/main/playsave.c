@@ -1480,6 +1480,12 @@ int read_netgame_settings_file(const char *filename, netgame_info *ng, int no_na
 				ng->HomingUpdateRate = strtol(value, NULL, 10);
 			else if (!strcmp(token, "RemoteHitSpark"))
 				ng->RemoteHitSpark = strtol(value, NULL, 10);
+			else if (!strcmp(token, "SpawnPrimaries"))
+				ng->SpawnPrimaries = strtol(value, NULL, 10);
+			else if (!strcmp(token, "SpawnSecondaries"))
+				ng->SpawnSecondaries = strtol(value, NULL, 10);
+			else if (!strcmp(token, "SpawnLaserLevel"))
+				ng->SpawnLaserLevel = strtol(value, NULL, 10);
 			else if (!strcmp(token, "AllowCustomModelsTextures"))
 				ng->AllowCustomModelsTextures = strtol(value, NULL, 10);
 			else if (!strcmp(token, "ReducedFlash"))
@@ -1553,6 +1559,9 @@ int write_netgame_settings_file(const char *filename, netgame_info *ng, int no_n
 	PHYSFSX_printf(file, "HomingUpdateRate=%i\n", ng->HomingUpdateRate);
 	PHYSFSX_printf(file, "RemoteHitSpark=%i\n", ng->RemoteHitSpark);
 	PHYSFSX_printf(file, "AllowCustomModelsTextures=%i\n", ng->AllowCustomModelsTextures);
+	PHYSFSX_printf(file, "SpawnPrimaries=%i\n", ng->SpawnPrimaries);
+	PHYSFSX_printf(file, "SpawnSecondaries=%i\n", ng->SpawnSecondaries);
+	PHYSFSX_printf(file, "SpawnLaserLevel=%i\n", ng->SpawnLaserLevel);
 	PHYSFSX_printf(file, "ReducedFlash=%i\n", ng->ReducedFlash);
 #ifdef USE_TRACKER
 	PHYSFSX_printf(file, "Tracker=%i\n", ng->Tracker);

@@ -64,7 +64,7 @@ extern int multi_protocol; // set and determinate used protocol
 #define MULTI_PROTO_UDP 1 // UDP protocol
 
 // What version of the multiplayer protocol is this? Increment each time something drastic changes in Multiplayer without the version number changes. Can be reset to 0 each time the version of the game changes
-#define MULTI_PROTO_VERSION 30006 // Redux 1.2
+#define MULTI_PROTO_VERSION 30007
 
 // PROTOCOL VARIABLES AND DEFINES - END
 
@@ -265,6 +265,7 @@ void multi_send_bounty( void );
 void multi_endlevel_score(void);
 void multi_consistency_error(int reset);
 void multi_prep_level(void);
+int multi_powerup_is_spawn_granted(int powerup_id);
 int multi_level_sync(void);
 int multi_endlevel(int *secret);
 int multi_endlevel_poll1(newmenu *menu, d_event *event, void *userdata);
@@ -513,6 +514,9 @@ typedef struct netgame_info
 	ubyte						HomingUpdateRate;
 	ubyte						RemoteHitSpark;
 	ubyte						AllowCustomModelsTextures;
+	ushort						SpawnPrimaries;
+	ushort						SpawnSecondaries;
+	ubyte						SpawnLaserLevel;
 	ubyte						ReducedFlash;
 	ubyte						GaussAmmoStyle;
 	ubyte						team_color[2];

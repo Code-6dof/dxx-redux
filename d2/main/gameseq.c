@@ -400,6 +400,53 @@ void init_player_stats_level(int secret_flag)
 
 extern	void init_ai_for_ship(void);
 
+#ifdef NETWORK
+static const ubyte Spawn_ammo[MAX_SECONDARY_WEAPONS] = {
+	[HOMING_INDEX] = 5,
+	[PROXIMITY_INDEX] = 4,
+	[SMART_INDEX] = 1,
+	[MEGA_INDEX] = 1,
+	[SMISSILE1_INDEX] = 4,
+	[GUIDED_INDEX] = 4,
+	[SMART_MINE_INDEX] = 4,
+	[SMISSILE4_INDEX] = 4,
+	[SMISSILE5_INDEX] = 1,
+};
+
+static void grant_spawn_loadout(int pnum)
+{
+	player *p = &Players[pnum];
+	int secondaries = Netgame.SpawnSecondaries;
+	int i;
+
+	// hoard reuses the proximity slot for orbs
+	if (Game_mode & GM_HOARD)
+		secondaries &= ~HAS_FLAG(PROXIMITY_INDEX);
+
+	p->primary_weapon_flags |= Netgame.SpawnPrimaries;
+	if (Netgame.SpawnPrimaries & (HAS_FLAG(VULCAN_INDEX) | HAS_FLAG(GAUSS_INDEX)))
+		p->primary_ammo[VULCAN_INDEX] = VULCAN_AMMO_MAX / 4;
+	if (Netgame.SpawnLaserLevel)
+	{
+		p->laser_level = Netgame.SpawnLaserLevel - 1;
+		p->flags |= PLAYER_FLAGS_QUAD_LASERS;
+	}
+	for (i = 0; i < MAX_PRIMARY_WEAPONS; i++)
+		if (Netgame.SpawnPrimaries & HAS_FLAG(i))
+			p->primary_weapon = i;
+
+	for (i = 0; i < MAX_SECONDARY_WEAPONS; i++)
+	{
+		if (!(secondaries & HAS_FLAG(i)))
+			continue;
+		p->secondary_weapon_flags |= HAS_FLAG(i);
+		p->secondary_ammo[i] = Spawn_ammo[i];
+		if (i != PROXIMITY_INDEX && i != SMART_MINE_INDEX)
+			p->secondary_weapon = i;
+	}
+}
+#endif
+
 // Setup player for a brand-new ship
 void init_player_stats_new_ship(ubyte pnum)
 {
@@ -472,6 +519,11 @@ void init_player_stats_new_ship(ubyte pnum)
 		Players[pnum].afterburner_charge = f1_0;
 	}
 #endif
+#ifdef NETWORK
+	if (Game_mode & GM_MULTI)
+		grant_spawn_loadout(pnum);
+#endif
+
 	digi_kill_sound_linked_to_object(Players[pnum].objnum);
 
 	if (pnum == Player_num && Game_mode & GM_MULTI)
